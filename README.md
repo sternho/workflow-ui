@@ -18,14 +18,31 @@ Built with React, TypeScript and Vite. The graph uses
 [React Flow](https://reactflow.dev) with [dagre](https://github.com/dagrejs/dagre)
 for the layout.
 
+## Quick start
+
+Needs Node.js 22.22 or newer, plus the engine, which needs Rust 1.89 or newer.
+
+1. Start the engine:
+
+   ```sh
+   git clone https://github.com/sternho/workflow-engine
+   cd workflow-engine
+   cargo run          # http://localhost:8080
+   ```
+
+2. In another terminal, start the UI:
+
+   ```sh
+   git clone https://github.com/sternho/workflow-ui
+   cd workflow-ui
+   npm install
+   npm run dev        # http://localhost:5173
+   ```
+
+3. Open <http://localhost:5173> and pick a workflow. The engine ships with two
+   sample workflows, `order_approval` and `audit_log`.
+
 ## Running
-
-Start the engine (it listens on port 8080 by default), then:
-
-```sh
-npm install
-npm run dev          # http://localhost:5173
-```
 
 The dev server forwards `/api/*` to the engine, so the browser only talks to
 one origin and the engine needs no CORS setup. Point it at another engine
