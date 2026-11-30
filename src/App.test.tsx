@@ -14,7 +14,7 @@ function json(status: number, body: unknown) {
 }
 
 const engine: Handler = (path) => {
-  if (path === '/api/workflows') return json(200, { workflows: workflowList })
+  if (path === '/api/workflows') return json(200, { workflows: workflowList, editable: false, source: 'file config/workflows.yaml' })
   if (path === '/api/workflows/order_approval') return json(200, orderApproval)
   if (path === '/api/workflows/audit_log') return json(200, auditLog)
   return json(404, { error: `unknown workflow \`${decodeURIComponent(path.split('/').pop()!)}\`` })

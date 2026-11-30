@@ -8,11 +8,14 @@ interface Props {
   name: string
   selectedUnit: string | null
   onSelectUnit: (unit: string | null) => void
+  /** Show an Edit button (the engine's config is in MongoDB). */
+  editable?: boolean
+  onEdit?: () => void
 }
 
 type Tab = 'flow' | 'json'
 
-export function WorkflowDetails({ name, selectedUnit, onSelectUnit }: Props) {
+export function WorkflowDetails({ name, selectedUnit, onSelectUnit, editable, onEdit }: Props) {
   const [state, reload] = useAsync<WorkflowDefinition>(name, getWorkflow)
   const [tab, setTab] = useState<Tab>('flow')
 
@@ -64,6 +67,12 @@ export function WorkflowDetails({ name, selectedUnit, onSelectUnit }: Props) {
             </div>
           </dl>
         </div>
+        <div className="details__actions">
+        {editable && onEdit && (
+          <button type="button" className="button button--primary" onClick={onEdit}>
+            Edit
+          </button>
+        )}
         <div className="tabs" role="tablist" aria-label="View">
           {(['flow', 'json'] as const).map((t) => (
             <button
@@ -77,6 +86,7 @@ export function WorkflowDetails({ name, selectedUnit, onSelectUnit }: Props) {
               {t === 'flow' ? 'Flow' : 'JSON'}
             </button>
           ))}
+        </div>
         </div>
       </header>
 

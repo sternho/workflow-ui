@@ -3,42 +3,13 @@ import {
   Background,
   BackgroundVariant,
   Controls,
-  Handle,
-  Position,
   ReactFlow,
-  type NodeProps,
-  type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/style.css'
 import type { WorkflowDefinition } from '../api'
-import { layoutWorkflow, type UnitNode } from '../layout'
+import { layoutWorkflow } from '../layout'
+import { nodeTypes } from './nodeTypes'
 
-function UnitNodeView({ data, selected }: NodeProps<UnitNode>) {
-  const classes = [
-    'unit-node',
-    data.isStart && 'unit-node--start',
-    data.isTerminal && 'unit-node--terminal',
-    data.unreachable && 'unit-node--unreachable',
-    selected && 'unit-node--selected',
-  ]
-    .filter(Boolean)
-    .join(' ')
-  return (
-    <div className={classes} data-testid={`unit-node-${data.id}`}>
-      <Handle type="target" position={Position.Top} isConnectable={false} />
-      <div className="unit-node__badges">
-        {data.isStart && <span className="badge badge--start">start</span>}
-        {data.isTerminal && <span className="badge badge--end">end</span>}
-        {data.unreachable && <span className="badge badge--warn">unreachable</span>}
-      </div>
-      <div className="unit-node__id">{data.id}</div>
-      <div className="unit-node__type">{data.type}</div>
-      <Handle type="source" position={Position.Bottom} isConnectable={false} />
-    </div>
-  )
-}
-
-const nodeTypes: NodeTypes = { unit: UnitNodeView }
 
 interface Props {
   definition: WorkflowDefinition

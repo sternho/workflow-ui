@@ -8,6 +8,11 @@ export interface WorkflowInfo {
   units: string[]
 }
 
+export interface Position {
+  x: number
+  y: number
+}
+
 export interface UnitConfig {
   type: string
   params: Record<string, unknown>
@@ -33,6 +38,47 @@ export interface WorkflowDefinition {
   unreachable?: string[]
   units: Record<string, UnitConfig>
   edges: WorkflowEdge[]
+  /** Unit positions saved by the editor. */
+  layout?: Record<string, Position>
+}
+
+/** A workflow as stored: the format of one entry in the engine's YAML file. */
+export interface WorkflowConfig {
+  start: string
+  max_steps?: number
+  timeout_ms?: number
+  units: Record<string, UnitConfig>
+  layout?: Record<string, Position>
+}
+
+export interface StoredWorkflow {
+  name: string
+  /** Absent when the engine's config source is read-only. */
+  version?: number
+  config: WorkflowConfig
+}
+
+export interface SaveReport {
+  name: string
+  version: number
+  created: boolean
+  definition: WorkflowDefinition
+  reload_error?: string
+}
+
+export interface UnitTypeInfo {
+  name: string
+  description: string
+  routes: string[]
+  ends: boolean
+  params_example: Record<string, unknown>
+}
+
+export interface WorkflowListResponse {
+  workflows: WorkflowInfo[]
+  /** Whether workflows can be created, changed and deleted (config in MongoDB). */
+  editable: boolean
+  source?: string
 }
 
 /** Where the engine is. In development `/api` is proxied by Vite (see vite.config.ts). */
@@ -48,33 +94,95 @@ export class ApiError extends Error {
   }
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+const TOKEN_KEY = 'workflow-ui.adminToken'
+
+/** The engine's ADMIN_TOKEN, kept for this browser tab only. */
+export function getAdminToken(): string {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function setAdminToken(token: string) {
+  try {
+    if (token) sessionStorage.setItem(TOKEN_KEY, token)
+    else sessionStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // Storage blocked: the token only lasts until reload.
+  }
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  { signal, body, auth }: { signal?: AbortSignal; body?: unknown; auth?: boolean } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { accept: 'application/json' }
+  if (body !== undefined) headers['content-type'] = 'application/json'
+  const token = auth ? getAdminToken() : ''
+  if (token) headers.authorization = `Bearer ${token}`
   let res: Response
   try {
-    res = await fetch(`${ENGINE_URL}${path}`, { signal, headers: { accept: 'application/json' } })
+    res = await fetch(`${ENGINE_URL}${path}`, {
+      method,
+      signal,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ApiError(`Cannot reach the workflow engine at ${ENGINE_URL}`)
   }
-  const body: unknown = await res.json().catch(() => undefined)
+  if (res.status === 204) return undefined as T
+  const data: unknown = await res.json().catch(() => undefined)
   if (!res.ok) {
     const message =
-      body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
-        ? body.error
+      data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
+        ? data.error
         : `${res.status} ${res.statusText}`.trim()
     throw new ApiError(message, res.status)
   }
-  if (body === undefined) throw new ApiError(`Invalid JSON from ${path}`, res.status)
-  return body as T
+  if (data === undefined) throw new ApiError(`Invalid JSON from ${path}`, res.status)
+  return data as T
 }
 
-export async function listWorkflows(signal?: AbortSignal): Promise<WorkflowInfo[]> {
-  const body = await getJson<{ workflows: WorkflowInfo[] }>('/workflows', signal)
-  return body.workflows
+const wf = (name: string) => `/workflows/${encodeURIComponent(name)}`
+
+export function listWorkflows(signal?: AbortSignal): Promise<WorkflowListResponse> {
+  return request<WorkflowListResponse>('GET', '/workflows', { signal })
 }
 
 export function getWorkflow(name: string, signal?: AbortSignal): Promise<WorkflowDefinition> {
-  return getJson<WorkflowDefinition>(`/workflows/${encodeURIComponent(name)}`, signal)
+  return request<WorkflowDefinition>('GET', wf(name), { signal })
+}
+
+export async function listUnitTypes(signal?: AbortSignal): Promise<UnitTypeInfo[]> {
+  const body = await request<{ unit_types: UnitTypeInfo[] }>('GET', '/unit-types', { signal })
+  return body.unit_types
+}
+
+export function getWorkflowConfig(name: string, signal?: AbortSignal): Promise<StoredWorkflow> {
+  return request<StoredWorkflow>('GET', `${wf(name)}/config`, { signal })
+}
+
+/** Checks a workflow without saving it. Throws an ApiError (422) with the reason if invalid. */
+export function checkWorkflow(
+  name: string,
+  config: WorkflowConfig,
+  signal?: AbortSignal,
+): Promise<{ valid: true; definition: WorkflowDefinition }> {
+  return request('PUT', `${wf(name)}?dry_run=true`, { signal, body: { config } })
+}
+
+/** Creates (`version` undefined) or changes a workflow. 409 if it changed since `version`. */
+export function saveWorkflow(name: string, config: WorkflowConfig, version?: number): Promise<SaveReport> {
+  return request<SaveReport>('PUT', wf(name), { body: { config, version }, auth: true })
+}
+
+export function deleteWorkflow(name: string, version: number): Promise<void> {
+  return request<void>('DELETE', `${wf(name)}?version=${version}`, { auth: true })
 }
 
 export function formatDuration(ms: number): string {

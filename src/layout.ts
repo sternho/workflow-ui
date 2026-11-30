@@ -12,6 +12,8 @@ export interface UnitNodeData extends Record<string, unknown> {
   unreachable: boolean
   /** No route or `next` leaves this unit, so the run ends here. */
   isTerminal: boolean
+  /** In the editor: handles can be dragged to connect units. */
+  editable?: boolean
 }
 
 export interface FlowEdgeData extends Record<string, unknown> {
@@ -55,6 +57,8 @@ export function layoutWorkflow(def: WorkflowDefinition): { nodes: UnitNode[]; ed
   }
 
   dagre.layout(g)
+  // Positions saved by the editor win over the automatic layout.
+  const saved = def.layout ?? {}
 
   const unreachable = new Set(def.unreachable ?? [])
   const hasOutgoing = new Set(def.edges.map((e) => e.from))
@@ -64,7 +68,7 @@ export function layoutWorkflow(def: WorkflowDefinition): { nodes: UnitNode[]; ed
       id,
       type: 'unit',
       // dagre gives centres; React Flow wants the top-left corner.
-      position: { x: x - NODE_WIDTH / 2, y: y - NODE_HEIGHT / 2 },
+      position: saved[id] ?? { x: x - NODE_WIDTH / 2, y: y - NODE_HEIGHT / 2 },
       data: {
         id,
         type: def.units[id].type,

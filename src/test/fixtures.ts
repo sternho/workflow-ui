@@ -1,4 +1,4 @@
-import type { WorkflowDefinition, WorkflowInfo } from '../api'
+import type { UnitTypeInfo, WorkflowDefinition, WorkflowInfo } from '../api'
 
 // Matches what the engine returns for its sample config/workflows.yaml.
 export const orderApproval: WorkflowDefinition = {
@@ -49,4 +49,22 @@ export const auditLog: WorkflowDefinition = {
 export const workflowList: WorkflowInfo[] = [
   { name: 'order_approval', start: 'validate', timeout_ms: 5000, units: Object.keys(orderApproval.units) },
   { name: 'audit_log', start: 'mark', timeout_ms: 30000, units: ['mark', 'done'] },
+]
+
+export const unitTypes: UnitTypeInfo[] = [
+  { name: 'end', description: 'Ends the workflow without output.', routes: [], ends: true, params_example: {} },
+  {
+    name: 'respond',
+    description: 'Ends the workflow with an output.',
+    routes: [],
+    ends: true,
+    params_example: { body: { status: 'ok' } },
+  },
+  {
+    name: 'threshold',
+    description: 'Compares a number field with a threshold.',
+    routes: ['high', 'low'],
+    ends: false,
+    params_example: { field: 'amount', threshold: 1000 },
+  },
 ]

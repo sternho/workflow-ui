@@ -7,11 +7,14 @@ const NONE: WorkflowInfo[] = []
 interface Props {
   state: AsyncState<WorkflowInfo[]> | null
   selected: string | null
+  /** Workflows can be created (the engine's config is in MongoDB). */
+  editable?: boolean
   onSelect: (name: string) => void
+  onCreate?: () => void
   onReload: () => void
 }
 
-export function WorkflowList({ state, selected, onSelect, onReload }: Props) {
+export function WorkflowList({ state, selected, editable, onSelect, onCreate, onReload }: Props) {
   const [query, setQuery] = useState('')
   const workflows = state?.status === 'ok' ? state.data : NONE
   const shown = useMemo(() => {
@@ -23,9 +26,16 @@ export function WorkflowList({ state, selected, onSelect, onReload }: Props) {
     <nav className="sidebar" aria-label="Workflows">
       <div className="sidebar__head">
         <h2>Workflows</h2>
-        <button type="button" className="icon-button" onClick={onReload} title="Reload" aria-label="Reload workflows">
-          ↻
-        </button>
+        <div className="sidebar__actions">
+          {editable && onCreate && (
+            <button type="button" className="button button--small button--primary" onClick={onCreate}>
+              + New
+            </button>
+          )}
+          <button type="button" className="icon-button" onClick={onReload} title="Reload" aria-label="Reload workflows">
+            ↻
+          </button>
+        </div>
       </div>
       <input
         type="search"
