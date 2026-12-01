@@ -4,7 +4,8 @@ Web UI for [workflow-engine](https://github.com/sternho/workflow-engine): browse
 the engine's workflows, see each one's flow as a graph, and create or change
 workflows with a drag-and-drop editor.
 
-- Lists the workflows the engine has loaded, with a filter.
+- Lists the workflows the engine has loaded, with a filter, and how each one
+  starts: **HTTP** (`POST /run`) or **Kafka · topic**.
 - Draws the selected workflow: one box per unit, arrows for its `routes`
   (labelled with the route) and `next` (dashed). The start unit, units where
   the run ends, and unreachable units are marked.
@@ -23,11 +24,17 @@ opens read-only.
 
 - **Add units:** drag a unit type from the palette onto the canvas, or click it
   to add it in the middle. The palette lists the engine's unit types
-  (`GET /unit-types`) with their routes; a new unit starts with example params.
+  (`GET /unit-types`) with their routes, grouped as **Start** (`http_trigger`,
+  `kafka_trigger`), **Process** and **End** (`respond`, `end`, `kafka_publish`);
+  a new unit starts with example params.
+- **One start unit:** a workflow begins with exactly one start unit. Adding one
+  makes it the start, and the palette then offers no other. Nothing can connect
+  into a start unit, and nothing leads out of an end unit; the editor marks both
+  with a coloured band.
 - **Connect units:** drag from a unit's bottom handle to another unit, then pick
   the route (`high`, `ok`, ...), `next` (the default move), or type another label.
 - **Change a unit:** select it to edit its id (references follow), type, params
-  (JSON), routes, `next`, or make it the start unit. Select a connection to
+  (JSON), routes and `next` (end units have neither). Select a connection to
   rename its route or delete it. Delete or Backspace removes what is selected.
 - **Arrange:** drag units around, or click **Tidy up** for an automatic layout.
   Positions are saved with the workflow, and the viewer shows them too.

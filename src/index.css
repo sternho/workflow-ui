@@ -202,6 +202,18 @@ button {
   word-break: break-word;
 }
 
+/* How a workflow starts: HTTP or a Kafka topic. */
+.trigger {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  vertical-align: 1px;
+  background: var(--start-soft);
+  color: var(--start);
+}
+
 .workflow-item__meta {
   font-size: 0.8rem;
   color: var(--muted);
@@ -402,6 +414,15 @@ button {
 
 .unit-node--terminal {
   border-color: var(--end);
+}
+
+/* In the editor, where categories are known: a band marks start and end units. */
+.unit-node--cat-start {
+  border-left: 5px solid var(--start);
+}
+
+.unit-node--cat-end {
+  border-left: 5px solid var(--end);
 }
 
 .unit-node--unreachable {
@@ -858,6 +879,45 @@ button {
 
 .palette__item:hover {
   border-color: var(--accent);
+}
+
+.palette__item:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.palette__item:disabled:hover {
+  border-color: var(--border);
+}
+
+.palette__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 3px solid var(--border);
+}
+
+.palette__group--start {
+  border-left-color: var(--start);
+}
+
+.palette__group--end {
+  border-left-color: var(--end);
+}
+
+.palette__group-title {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.palette__group--start .palette__group-title {
+  color: var(--start);
+}
+
+.palette__group--end .palette__group-title {
+  color: var(--end);
 }
 
 .palette__item:active {

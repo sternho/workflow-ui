@@ -48,6 +48,9 @@ describe('App', () => {
     expect(await within(nav).findByRole('button', { name: /order_approval/ })).toBeInTheDocument()
     expect(within(nav).getByRole('button', { name: /audit_log/ })).toHaveTextContent('2 units · timeout 30 s')
     expect(within(nav).getByRole('button', { name: /order_approval/ })).toHaveTextContent('6 units · timeout 5 s')
+    // How each workflow starts.
+    expect(within(nav).getByRole('button', { name: /order_approval/ })).toHaveTextContent('HTTP')
+    expect(within(nav).getByRole('button', { name: /audit_log/ })).toHaveTextContent('Kafka · audit')
     expect(screen.getByText('Select a workflow to see its flow.')).toBeInTheDocument()
   })
 

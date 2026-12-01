@@ -187,12 +187,31 @@ describe('workflow editor', () => {
     render(<App />)
     await user.click(await screen.findByRole('button', { name: '+ New' }))
     const editor = await screen.findByRole('region', { name: 'New workflow' })
-    expect(within(editor).getByText('Drag a unit from the left onto the canvas to start.')).toBeInTheDocument()
+    expect(within(editor).getByText(/Drag a start unit/)).toBeInTheDocument()
+    // The palette is grouped by category.
+    for (const group of ['Start units', 'Process units', 'End units']) {
+      expect(within(editor).getByRole('region', { name: group })).toBeInTheDocument()
+    }
 
+    // The start unit becomes the start; a second one cannot be added.
+    await user.click(screen.getByRole('button', { name: 'Add http_trigger' }))
+    expect(await screen.findByTestId('unit-node-http_trigger')).toHaveTextContent(/start/i)
+    expect(screen.getByRole('button', { name: 'Add http_trigger' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Add threshold' }))
     await user.click(screen.getByRole('button', { name: 'Add respond' }))
-    expect(await screen.findByTestId('unit-node-threshold')).toHaveTextContent(/start/i)
-    expect(screen.getByTestId('unit-node-respond')).toBeInTheDocument()
+    expect(screen.getByTestId('unit-node-threshold')).not.toHaveTextContent(/start/i)
+    expect(screen.getByTestId('unit-node-respond')).toHaveTextContent(/end/i)
+
+    // trigger -> threshold. The start unit is not offered as a target.
+    fireEvent.click(screen.getByTestId('unit-node-http_trigger'))
+    const next = screen.getByRole('combobox', { name: /Next/ })
+    expect(within(next).queryByRole('option', { name: 'http_trigger' })).toBeNull()
+    await user.selectOptions(next, 'threshold')
+
+    // An end unit has no routes or next.
+    fireEvent.click(screen.getByTestId('unit-node-respond'))
+    expect(screen.getByText(/End unit: the run finishes here/)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /Next/ })).toBeNull()
 
     // Connect threshold -> respond on "high" from the inspector.
     fireEvent.click(screen.getByTestId('unit-node-threshold'))
@@ -213,8 +232,9 @@ describe('workflow editor', () => {
     expect(window.location.search).toBe('?workflow=refund&edit=1')
     expect(puts()[0].body).toMatchObject({
       config: {
-        start: 'threshold',
+        start: 'http_trigger',
         units: {
+          http_trigger: { type: 'http_trigger', params: {}, next: 'threshold' },
           threshold: { type: 'threshold', params: { field: 'amount', threshold: 1000 }, routes: { high: 'respond' } },
           respond: { type: 'respond', params: { body: { status: 'ok' } } },
         },
@@ -240,8 +260,8 @@ describe('workflow editor', () => {
     requiredToken = 's3cret'
     const user = userEvent.setup()
     await openEditor('audit_log')
-    fireEvent.click(await screen.findByTestId('unit-node-done'))
-    await user.click(screen.getByRole('button', { name: 'Make this the start unit' }))
+    await screen.findByTestId('unit-node-done')
+    await user.type(screen.getByRole('spinbutton', { name: 'Max steps' }), '7')
     await screen.findByText('✓ Valid')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -256,8 +276,8 @@ describe('workflow editor', () => {
   it('does not overwrite a newer version and offers to load it', async () => {
     const user = userEvent.setup()
     await openEditor('audit_log')
-    fireEvent.click(await screen.findByTestId('unit-node-done'))
-    await user.click(screen.getByRole('button', { name: 'Make this the start unit' }))
+    await screen.findByTestId('unit-node-done')
+    await user.type(screen.getByRole('spinbutton', { name: 'Max steps' }), '7')
     // Someone else saves in the meantime.
     store.audit_log = { config: { ...auditConfig, max_steps: 9 }, version: 4 }
     await screen.findByText('✓ Valid')
@@ -306,8 +326,8 @@ describe('workflow editor', () => {
   it('asks before leaving with unsaved changes', async () => {
     const user = userEvent.setup()
     await openEditor('audit_log')
-    fireEvent.click(await screen.findByTestId('unit-node-done'))
-    await user.click(screen.getByRole('button', { name: 'Make this the start unit' }))
+    await screen.findByTestId('unit-node-done')
+    await user.type(screen.getByRole('spinbutton', { name: 'Max steps' }), '7')
 
     vi.mocked(window.confirm).mockReturnValueOnce(false)
     await user.click(screen.getByRole('button', { name: /order_approval/ }))

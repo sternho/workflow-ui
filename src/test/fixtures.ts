@@ -47,15 +47,37 @@ export const auditLog: WorkflowDefinition = {
 }
 
 export const workflowList: WorkflowInfo[] = [
-  { name: 'order_approval', start: 'validate', timeout_ms: 5000, units: Object.keys(orderApproval.units) },
-  { name: 'audit_log', start: 'mark', timeout_ms: 30000, units: ['mark', 'done'] },
+  {
+    name: 'order_approval',
+    start: 'validate',
+    trigger: { type: 'http' },
+    timeout_ms: 5000,
+    units: Object.keys(orderApproval.units),
+  },
+  { name: 'audit_log', start: 'mark', trigger: { type: 'kafka', topic: 'audit' }, timeout_ms: 30000, units: ['mark', 'done'] },
 ]
 
 export const unitTypes: UnitTypeInfo[] = [
-  { name: 'end', description: 'Ends the workflow without output.', routes: [], ends: true, params_example: {} },
+  {
+    name: 'end',
+    description: 'Ends the workflow without output.',
+    category: 'end',
+    routes: [],
+    ends: true,
+    params_example: {},
+  },
+  {
+    name: 'http_trigger',
+    description: 'Runs the workflow when it is called with POST /run.',
+    category: 'start',
+    routes: [],
+    ends: false,
+    params_example: {},
+  },
   {
     name: 'respond',
     description: 'Ends the workflow with an output.',
+    category: 'end',
     routes: [],
     ends: true,
     params_example: { body: { status: 'ok' } },
@@ -63,6 +85,7 @@ export const unitTypes: UnitTypeInfo[] = [
   {
     name: 'threshold',
     description: 'Compares a number field with a threshold.',
+    category: 'process',
     routes: ['high', 'low'],
     ends: false,
     params_example: { field: 'amount', threshold: 1000 },

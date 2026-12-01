@@ -1,6 +1,6 @@
 import dagre from '@dagrejs/dagre'
 import { MarkerType, type Edge, type Node } from '@xyflow/react'
-import type { WorkflowDefinition, EdgeKind } from './api'
+import type { WorkflowDefinition, EdgeKind, UnitCategory } from './api'
 
 export const NODE_WIDTH = 220
 export const NODE_HEIGHT = 68
@@ -12,6 +12,8 @@ export interface UnitNodeData extends Record<string, unknown> {
   unreachable: boolean
   /** No route or `next` leaves this unit, so the run ends here. */
   isTerminal: boolean
+  /** The unit type's category, when the unit types are known. */
+  category?: UnitCategory
   /** In the editor: handles can be dragged to connect units. */
   editable?: boolean
 }
@@ -29,7 +31,10 @@ export function edgeId(from: string, to: string, via: EdgeKind, label?: string):
 }
 
 /** Turns a workflow definition into positioned React Flow nodes and edges, top to bottom. */
-export function layoutWorkflow(def: WorkflowDefinition): { nodes: UnitNode[]; edges: FlowEdge[] } {
+export function layoutWorkflow(
+  def: WorkflowDefinition,
+  categoryOfType?: (type: string) => UnitCategory,
+): { nodes: UnitNode[]; edges: FlowEdge[] } {
   const g = new dagre.graphlib.Graph({ multigraph: true })
   g.setGraph({ rankdir: 'TB', nodesep: 48, ranksep: 72, edgesep: 24 })
   g.setDefaultEdgeLabel(() => ({}))
@@ -75,6 +80,7 @@ export function layoutWorkflow(def: WorkflowDefinition): { nodes: UnitNode[]; ed
         isStart: id === def.start,
         unreachable: unreachable.has(id),
         isTerminal: !hasOutgoing.has(id),
+        category: categoryOfType?.(def.units[id].type),
       },
       width: NODE_WIDTH,
       height: NODE_HEIGHT,

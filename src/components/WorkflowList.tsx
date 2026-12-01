@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { formatDuration, type WorkflowInfo } from '../api'
+import { describeTrigger, formatDuration, type WorkflowInfo } from '../api'
 import type { AsyncState } from '../useAsync'
 
 const NONE: WorkflowInfo[] = []
@@ -69,7 +69,14 @@ export function WorkflowList({ state, selected, editable, onSelect, onCreate, on
               aria-current={w.name === selected ? 'page' : undefined}
               onClick={() => onSelect(w.name)}
             >
-              <span className="workflow-item__name">{w.name}</span>
+              <span className="workflow-item__name">
+                {w.name}
+                {w.trigger && (
+                  <span className={`trigger trigger--${w.trigger.type}`} title={`Started by ${describeTrigger(w.trigger)}`}>
+                    {describeTrigger(w.trigger)}
+                  </span>
+                )}
+              </span>
               <span className="workflow-item__meta">
                 {w.units.length} {w.units.length === 1 ? 'unit' : 'units'} · timeout {formatDuration(w.timeout_ms)}
               </span>

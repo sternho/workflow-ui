@@ -4,9 +4,20 @@
 export interface WorkflowInfo {
   name: string
   start: string
+  /** How runs begin. Absent from engines without unit categories. */
+  trigger?: TriggerInfo
   timeout_ms: number
   units: string[]
 }
+
+/** `http` (POST /run), `kafka` (a message on `topic`), or a custom start unit's type. */
+export interface TriggerInfo {
+  type: string
+  topic?: string
+}
+
+/** Where a unit type can sit: one start unit begins a workflow, end units finish it. */
+export type UnitCategory = 'start' | 'process' | 'end'
 
 export interface Position {
   x: number
@@ -69,9 +80,24 @@ export interface SaveReport {
 export interface UnitTypeInfo {
   name: string
   description: string
+  /** Absent from engines without unit categories. */
+  category?: UnitCategory
   routes: string[]
   ends: boolean
   params_example: Record<string, unknown>
+}
+
+/** A unit type's category; engines that send none give `end` to types that end, else `process`. */
+export function categoryOf(type: UnitTypeInfo | undefined): UnitCategory {
+  return type?.category ?? (type?.ends ? 'end' : 'process')
+}
+
+/** Short text for how a workflow starts, e.g. `HTTP` or `Kafka · orders`. */
+export function describeTrigger(trigger: TriggerInfo | undefined): string | null {
+  if (!trigger) return null
+  if (trigger.type === 'http') return 'HTTP'
+  if (trigger.type === 'kafka') return trigger.topic ? `Kafka · ${trigger.topic}` : 'Kafka'
+  return trigger.type
 }
 
 export interface WorkflowListResponse {

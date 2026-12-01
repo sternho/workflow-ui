@@ -58,6 +58,15 @@ describe('editor model', () => {
     expect(cfg.units.validate).toEqual({ type: 'validate', params: {} })
   })
 
+  it('makes an added start unit the start', () => {
+    let cfg = addUnit(emptyWorkflow(), 'threshold', {}, { x: 0, y: 0 }).config
+    expect(cfg.start).toBe('threshold')
+    cfg = addUnit(cfg, 'http_trigger', {}, { x: 0, y: 0 }, true).config
+    expect(cfg.start).toBe('http_trigger')
+    cfg = addUnit(cfg, 'respond', {}, { x: 0, y: 0 }).config
+    expect(cfg.start).toBe('http_trigger')
+  })
+
   it('removes units together with the moves into them, and moves the start', () => {
     const cfg = removeUnits({ ...sample, layout: { approve: { x: 0, y: 0 } } }, ['approve', 'validate'])
     expect(cfg.units.approve).toBeUndefined()

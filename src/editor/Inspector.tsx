@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { EdgeKind, UnitTypeInfo, WorkflowConfig } from '../api'
+import { categoryOf, type EdgeKind, type UnitTypeInfo, type WorkflowConfig } from '../api'
 import {
   connect,
   disconnect,
@@ -105,7 +105,11 @@ function CommitInput({
 function UnitInspector({ config, types, readOnly, onChange, onSelect, id }: Props & { id: string }) {
   const unit = config.units[id]
   const type = types.find((t) => t.name === unit.type)
-  const others = Object.keys(config.units)
+  const category = categoryOf(type)
+  // Nothing may lead back to a start unit.
+  const isStartUnit = (u: string) => categoryOf(types.find((t) => t.name === config.units[u].type)) === 'start'
+  const others = Object.keys(config.units).filter((u) => !isStartUnit(u))
+  const choicesFor = (current: string | undefined) => (current && !others.includes(current) ? [current, ...others] : others)
   // What is typed in the params box. It is shown as typed (not reformatted)
   // while it still describes the stored params; a change made elsewhere
   // (another unit selected, "Use example params") replaces it.
@@ -205,90 +209,98 @@ function UnitInspector({ config, types, readOnly, onChange, onSelect, id }: Prop
         )}
       </div>
 
-      <div className="field">
-        <span className="field__label">Start</span>
-        {config.start === id ? (
-          <span className="badge badge--start">start unit</span>
-        ) : (
-          <button type="button" className="button" disabled={readOnly} onClick={() => onChange(setStart(config, id))}>
-            Make this the start unit
-          </button>
-        )}
-      </div>
+      {(category === 'start' || config.start === id) && (
+        <div className="field">
+          <span className="field__label">Start</span>
+          {config.start === id ? (
+            <span className="badge badge--start">start unit</span>
+          ) : (
+            <button type="button" className="button" disabled={readOnly} onClick={() => onChange(setStart(config, id))}>
+              Make this the start unit
+            </button>
+          )}
+        </div>
+      )}
 
-      <div className="field">
-        <span className="field__label">Routes</span>
-        {routes.length === 0 && <span className="muted small">None. Drag from the unit's bottom handle to add one.</span>}
-        {routes.map(([label, target]) => (
-          <div className="route-row" key={label}>
-            <CommitInput
-              label={`Route ${label} label`}
-              value={label}
-              disabled={readOnly}
-              onCommit={(next) => onChange(renameRoute(config, id, label, next))}
-            />
-            <span aria-hidden>→</span>
+      {category === 'end' ? (
+        <p className="muted small">End unit: the run finishes here, so it has no routes or next.</p>
+      ) : (
+        <>
+          <div className="field">
+            <span className="field__label">Routes</span>
+            {routes.length === 0 && <span className="muted small">None. Drag from the unit's bottom handle to add one.</span>}
+            {routes.map(([label, target]) => (
+              <div className="route-row" key={label}>
+                <CommitInput
+                  label={`Route ${label} label`}
+                  value={label}
+                  disabled={readOnly}
+                  onCommit={(next) => onChange(renameRoute(config, id, label, next))}
+                />
+                <span aria-hidden>→</span>
+                <select
+                  className="input"
+                  aria-label={`Route ${label} goes to`}
+                  value={target}
+                  disabled={readOnly}
+                  onChange={(e) => onChange(connect(config, id, e.target.value, label))}
+                >
+                  {choicesFor(target).map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={`Remove route ${label}`}
+                  disabled={readOnly}
+                  onClick={() => onChange(disconnect(config, id, 'route', label))}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            {!readOnly && others.length > 1 && (
+              <button
+                type="button"
+                className="link-button small"
+                onClick={() => {
+                  const existing = unit.routes ?? {}
+                  let label = unusedSuggestion ?? 'route'
+                  for (let n = 2; label in existing; n++) label = `route_${n}`
+                  const target = others.find((o) => o !== id) ?? id
+                  onChange(connect(config, id, target, label))
+                }}
+              >
+                + Add route{unusedSuggestion ? ` "${unusedSuggestion}"` : ''}
+              </button>
+            )}
+          </div>
+
+          <label className="field">
+            <span className="field__label">
+              Next <span className="muted">(when the unit returns Default)</span>
+            </span>
             <select
               className="input"
-              aria-label={`Route ${label} goes to`}
-              value={target}
+              value={unit.next ?? ''}
               disabled={readOnly}
-              onChange={(e) => onChange(connect(config, id, e.target.value, label))}
+              onChange={(e) =>
+                onChange(e.target.value ? connect(config, id, e.target.value, null) : disconnect(config, id, 'next'))
+              }
             >
-              {others.map((o) => (
+              <option value="">— none: the workflow ends —</option>
+              {choicesFor(unit.next).map((o) => (
                 <option key={o} value={o}>
                   {o}
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={`Remove route ${label}`}
-              disabled={readOnly}
-              onClick={() => onChange(disconnect(config, id, 'route', label))}
-            >
-              ×
-            </button>
-          </div>
-        ))}
-        {!readOnly && others.length > 1 && (
-          <button
-            type="button"
-            className="link-button small"
-            onClick={() => {
-              const existing = unit.routes ?? {}
-              let label = unusedSuggestion ?? 'route'
-              for (let n = 2; label in existing; n++) label = `route_${n}`
-              const target = others.find((o) => o !== id) ?? id
-              onChange(connect(config, id, target, label))
-            }}
-          >
-            + Add route{unusedSuggestion ? ` "${unusedSuggestion}"` : ''}
-          </button>
-        )}
-      </div>
-
-      <label className="field">
-        <span className="field__label">
-          Next <span className="muted">(when the unit returns Default)</span>
-        </span>
-        <select
-          className="input"
-          value={unit.next ?? ''}
-          disabled={readOnly}
-          onChange={(e) =>
-            onChange(e.target.value ? connect(config, id, e.target.value, null) : disconnect(config, id, 'next'))
-          }
-        >
-          <option value="">— none: the workflow ends —</option>
-          {others.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
-      </label>
+          </label>
+        </>
+      )}
 
       {!readOnly && (
         <button

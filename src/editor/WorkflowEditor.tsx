@@ -12,12 +12,14 @@ import {
 import '@xyflow/react/style.css'
 import {
   ApiError,
+  categoryOf,
   checkWorkflow,
   deleteWorkflow,
   formatDuration,
   getWorkflowConfig,
   saveWorkflow,
   setAdminToken,
+  type UnitCategory,
   type UnitTypeInfo,
   type WorkflowConfig,
 } from '../api'
@@ -193,8 +195,22 @@ function Editor({
 
   // ----- Graph -----
 
+  const categoryOfType = useMemo(() => {
+    const byName = new Map(unitTypes.map((t) => [t.name, categoryOf(t)]))
+    return (type: string): UnitCategory => byName.get(type) ?? 'process'
+  }, [unitTypes])
+  const categoryOfUnit = useCallback(
+    (id: string): UnitCategory | undefined => {
+      const unit = config.units[id]
+      return unit && categoryOfType(unit.type)
+    },
+    [config, categoryOfType],
+  )
+  const startUnits = Object.keys(config.units).filter((id) => categoryOfUnit(id) === 'start')
+  const hasStart = startUnits.length > 0
+
   const def = useMemo(() => definitionOf(name ?? 'draft', config), [name, config])
-  const layout = useMemo(() => layoutWorkflow(def), [def])
+  const layout = useMemo(() => layoutWorkflow(def, categoryOfType), [def, categoryOfType])
   const nodes: UnitNode[] = useMemo(
     () =>
       layout.nodes.map((n) => ({
@@ -230,14 +246,15 @@ function Editor({
 
   const addAt = useCallback(
     (type: UnitTypeInfo, center: { x: number; y: number }) => {
-      const { config: next, id } = addUnit(config, type.name, type.params_example, {
-        x: Math.round(center.x - NODE_WIDTH / 2),
-        y: Math.round(center.y - NODE_HEIGHT / 2),
-      })
+      const isStart = categoryOf(type) === 'start'
+      // A workflow has one start unit.
+      if (isStart && hasStart) return
+      const position = { x: Math.round(center.x - NODE_WIDTH / 2), y: Math.round(center.y - NODE_HEIGHT / 2) }
+      const { config: next, id } = addUnit(config, type.name, type.params_example, position, isStart)
       change(next)
       setSelection({ kind: 'unit', id })
     },
-    [config, change],
+    [config, change, hasStart],
   )
 
   const addInMiddle = (type: UnitTypeInfo) => {
@@ -289,6 +306,11 @@ function Editor({
   const canSave =
     !readOnly && dirty && save.status !== 'saving' && !!name && NAME_PATTERN.test(name) && check.status !== 'invalid'
   const units = Object.keys(config.units)
+  // Only start units can be the start; an older workflow's start is kept visible.
+  const startChoices = config.start && !startUnits.includes(config.start) ? [config.start, ...startUnits] : startUnits
+  // Nothing leads into a start unit, and nothing leaves an end unit.
+  const canConnect = (from: string | null, to: string | null) =>
+    !!from && !!to && from !== to && categoryOfUnit(from) !== 'end' && categoryOfUnit(to) !== 'start'
 
   const settings = (
     <>
@@ -320,11 +342,11 @@ function Editor({
         <select
           className="input"
           value={config.start}
-          disabled={readOnly || units.length === 0}
+          disabled={readOnly || startChoices.length === 0}
           onChange={(e) => change({ ...config, start: e.target.value })}
         >
-          {units.length === 0 && <option value="">— add a unit first —</option>}
-          {units.map((u) => (
+          {startChoices.length === 0 && <option value="">— add a start unit —</option>}
+          {startChoices.map((u) => (
             <option key={u} value={u}>
               {u}
             </option>
@@ -454,7 +476,7 @@ function Editor({
       )}
 
       <div className="editor__body">
-        {!readOnly && <Palette types={unitTypes} onAdd={addInMiddle} />}
+        {!readOnly && <Palette types={unitTypes} hasStart={hasStart} onAdd={addInMiddle} />}
         <div
           ref={canvas}
           className="graph"
@@ -478,7 +500,10 @@ function Editor({
             edges={edges}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
-            onConnect={(c: Connection) => !readOnly && c.source && c.target && setPending({ from: c.source, to: c.target })}
+            isValidConnection={(c) => canConnect(c.source, c.target)}
+            onConnect={(c: Connection) =>
+              !readOnly && canConnect(c.source, c.target) && setPending({ from: c.source, to: c.target })
+            }
             onNodeClick={(_, n) => setSelection({ kind: 'unit', id: n.id })}
             onEdgeClick={(_, e) =>
               e.data && setSelection({ kind: 'edge', from: e.source, via: e.data.via, label: e.data.label })
@@ -509,7 +534,9 @@ function Editor({
             <Controls showInteractive={false} />
           </ReactFlow>
           {units.length === 0 && (
-            <div className="canvas-hint muted">Drag a unit from the left onto the canvas to start.</div>
+            <div className="canvas-hint muted">
+              Drag a start unit (such as http_trigger or kafka_trigger) from the left onto the canvas to begin.
+            </div>
           )}
         </div>
         <Inspector

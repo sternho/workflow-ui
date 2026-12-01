@@ -47,18 +47,23 @@ export function uniqueId(cfg: WorkflowConfig, base: string): string {
   for (let n = 2; ; n++) if (!(`${clean}_${n}` in cfg.units)) return `${clean}_${n}`
 }
 
+/**
+ * Adds a unit. A start unit (`isStart`) becomes the workflow's start;
+ * otherwise the first unit added does, until a start unit is added.
+ */
 export function addUnit(
   cfg: WorkflowConfig,
   type: string,
   params: Record<string, unknown>,
   position: Position,
+  isStart = false,
 ): { config: WorkflowConfig; id: string } {
   const id = uniqueId(cfg, type)
   return {
     id,
     config: {
       ...cfg,
-      start: cfg.start || id,
+      start: isStart ? id : cfg.start || id,
       units: { ...cfg.units, [id]: { type, params: structuredClone(params) } },
       layout: { ...cfg.layout, [id]: position },
     },
